@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Consistency Tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+<style>
+:root{
+  --bg:#edf0f4;--panel:#ffffff;--ink:#1c2530;--mute:#66727f;--line:#d6dce3;--empty:#e3e8ee;
+  --gym:#e4572e;--code:#2d6cdf;--junk:#e0a100;--sugar:#1f9d75;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#14191f;--panel:#1d242c;--ink:#e8edf2;--mute:#8e9aa7;--line:#2c353f;--empty:#2a323b;
+  --gym:#ff7a52;--code:#6b9cff;--junk:#f2bd2c;--sugar:#3cc79b;}}
+:root[data-theme="dark"]{
+  --bg:#14191f;--panel:#1d242c;--ink:#e8edf2;--mute:#8e9aa7;--line:#2c353f;--empty:#2a323b;
+  --gym:#ff7a52;--code:#6b9cff;--junk:#f2bd2c;--sugar:#3cc79b;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.4}
+main{max-width:980px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(28px,5vw,44px);font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:18px;margin:0 0 12px;font-weight:600}
+.today-date{color:var(--mute);font-size:14px;margin:-8px 0 14px}
+.habit{display:flex;align-items:center;gap:12px;width:100%;padding:14px;margin-bottom:8px;border:2px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:17px;font-weight:600;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+.habit:focus-visible,.cell:focus-visible,.nav:focus-visible,.reset:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.habit .box{width:26px;height:26px;border-radius:7px;border:2px solid var(--c);flex:none;display:grid;place-items:center;color:#fff;font-size:16px}
+.habit.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.habit.on .box{background:var(--c)}
+.habit small{margin-left:auto;color:var(--mute);font-weight:400;font-size:13px}
+.done-line{margin-top:10px;color:var(--mute);font-size:14px}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.head h2{margin:0}
+.nav{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+.nav:disabled{opacity:.35;cursor:default}
+.dow,.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dow span{font-size:12px;color:var(--mute);text-align:center;padding-bottom:4px}
+.cell{position:relative;aspect-ratio:1;padding:3px;border:0;border-radius:9px;background:var(--bg);cursor:pointer;display:grid;grid-template:1fr 1fr/1fr 1fr;gap:2px;color:var(--ink)}
+.cell i{border-radius:3px;background:var(--empty)}
+.cell i.on{background:var(--c)}
+.cell b{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--ink);text-shadow:0 0 3px var(--panel),0 0 3px var(--panel),0 0 5px var(--panel);pointer-events:none}
+.cell.sel{outline:3px solid var(--ink);outline-offset:1px}
+.cell.today{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--mute)}
+.cell:disabled{opacity:.35;cursor:default}
+.cell.blank{visibility:hidden}
+.stats{margin-top:16px}
+.stat{display:grid;grid-template-columns:14px 1fr auto auto auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.stat:first-of-type{border-top:0}
+.dot{width:14px;height:14px;border-radius:4px;background:var(--c)}
+.stat .n{font-weight:600}
+.stat .v{text-align:right;min-width:62px}
+.stat .v strong{display:block;font-size:20px;line-height:1.1}
+.stat .v span{font-size:12px;color:var(--mute)}
+@media(max-width:480px){.stat{grid-template-columns:14px 1fr auto auto}.stat .v:nth-child(4){display:none}}
+.reset{margin-top:12px;background:none;border:0;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;background:var(--c);display:inline-block}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Consistency Tracker</h1>
+  <p class="sub">Four habits. Check them off every day and keep the streaks alive.</p>
+  <div class="grid">
+    <section class="panel" aria-labelledby="dayTitle">
+      <h2 id="dayTitle">Today</h2>
+      <p class="today-date" id="dayDate"></p>
+      <div id="habits"></div>
+      <p class="done-line" id="doneLine"></p>
+    </section>
+    <section class="panel" aria-label="Month view">
+      <div class="head">
+        <button class="nav" id="prev" aria-label="Previous month">‹</button>
+        <h2 id="monthTitle"></h2>
+        <button class="nav" id="next" aria-label="Next month">›</button>
+      </div>
+      <div class="dow" id="dow"></div>
+      <div class="cal" id="cal"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+  </div>
+  <section class="panel stats" aria-label="Streaks">
+    <h2>Streaks</h2>
+    <div id="stats"></div>
+    <button class="reset" id="reset">Clear all data</button>
+  </section>
+</main>
+<script>
+(function(){
+  var HABITS=[
+    {id:"gym",name:"Gym",color:"var(--gym)"},
+    {id:"code",name:"Daily code",color:"var(--code)"},
+    {id:"junk",name:"No junk",color:"var(--junk)"},
+    {id:"sugar",name:"No sugar",color:"var(--sugar)"}
+  ];
+  var KEY="consistency-tracker-v1";
+  var data={};
+  try{var raw=localStorage.getItem(KEY);if(raw)data=JSON.parse(raw)||{};}catch(e){data={};}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+
+  function pad(n){return n<10?"0"+n:""+n;}
+  function key(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+  function parse(k){var p=k.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
+  var today=new Date();today.setHours(0,0,0,0);
+  var todayKey=key(today);
+  var selected=todayKey;
+  var view=new Date(today.getFullYear(),today.getMonth(),1);
+
+  function done(k,id){return !!(data[k]&&data[k][id]);}
+  function toggle(k,id){
+    if(!data[k])data[k]={};
+    data[k][id]=!data[k][id];
+    save();render();
+  }
+  function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
+
+  function currentStreak(id){
+    var d=new Date(today),n=0;
+    if(!done(key(d),id))d=addDays(d,-1);
+    while(done(key(d),id)){n++;d=addDays(d,-1);}
+    return n;
+  }
+  function bestStreak(id){
+    var keys=Object.keys(data).filter(function(k){return done(k,id);}).sort();
+    var best=0,run=0,prev=null;
+    keys.forEach(function(k){
+      var d=parse(k);
+      if(prev&&key(addDays(prev,1))===k)run++;else run=1;
+      if(run>best)best=run;prev=d;
+    });
+    return best;
+  }
+  function monthRate(id){
+    var y=view.getFullYear(),m=view.getMonth();
+    var last=new Date(y,m+1,0).getDate(),count=0,total=0;
+    for(var i=1;i<=last;i++){
+      var d=new Date(y,m,i);if(d>today)break;
+      total++;if(done(key(d),id))count++;
+    }
+    return total?Math.round(count/total*100):0;
+  }
+
+  var MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var DOW=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+
+  function renderToday(){
+    var d=parse(selected);
+    document.getElementById("dayTitle").textContent=selected===todayKey?"Today":"Editing a past day";
+    document.getElementById("dayDate").textContent=d.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+    var box=document.getElementById("habits");box.innerHTML="";
+    var count=0;
+    HABITS.forEach(function(h){
+      var on=done(selected,h.id);if(on)count++;
+      var b=el("button","habit"+(on?" on":""));
+      b.style.setProperty("--c",h.color);
+      b.setAttribute("aria-pressed",on);
+      var cb=el("span","box",on?"✓":"");
+      b.appendChild(cb);b.appendChild(el("span",null,h.name));
+      b.appendChild(el("small",null,currentStreak(h.id)+" day streak"));
+      b.onclick=function(){toggle(selected,h.id);};
+      box.appendChild(b);
+    });
+    var line=document.getElementById("doneLine");
+    line.textContent=count===4?"All four done. Perfect day.":count+" of 4 done"+(selected===todayKey?" so far today.":".");
+  }
+
+  function renderMonth(){
+    document.getElementById("monthTitle").textContent=MONTHS[view.getMonth()]+" "+view.getFullYear();
+    var cal=document.getElementById("cal");cal.innerHTML="";
+    var y=view.getFullYear(),m=view.getMonth();
+    var lead=(new Date(y,m,1).getDay()+6)%7;
+    for(var i=0;i<lead;i++)cal.appendChild(el("div","cell blank"));
+    var last=new Date(y,m+1,0).getDate();
+    for(var n=1;n<=last;n++){
+      (function(n){
+        var d=new Date(y,m,n),k=key(d);
+        var c=el("button","cell"+(k===selected?" sel":"")+(k===todayKey?" today":""));
+        var c4=0;
+        HABITS.forEach(function(h){
+          var q=el("i",done(k,h.id)?"on":"");q.style.setProperty("--c",h.color);
+          if(done(k,h.id))c4++;c.appendChild(q);
+        });
+        c.appendChild(el("b",null,n));
+        c.setAttribute("aria-label",d.toDateString()+", "+c4+" of 4 done");
+        if(d>today)c.disabled=true;
+        c.onclick=function(){selected=k;render();};
+        cal.appendChild(c);
+      })(n);
+    }
+    var atCurrent=y===today.getFullYear()&&m===today.getMonth();
+    document.getElementById("next").disabled=atCurrent;
+  }
+
+  function renderStats(){
+    var box=document.getElementById("stats");box.innerHTML="";
+    HABITS.forEach(function(h){
+      var r=el("div","stat");r.style.setProperty("--c",h.color);
+      r.appendChild(el("span","dot"));
+      r.appendChild(el("span","n",h.name));
+      [[currentStreak(h.id),"current"],[bestStreak(h.id),"best"],[monthRate(h.id)+"%","this month"]].forEach(function(p){
+        var v=el("div","v");v.appendChild(el("strong",null,p[0]));v.appendChild(el("span",null,p[1]));r.appendChild(v);
+      });
+      box.appendChild(r);
+    });
+  }
+
+  function render(){renderToday();renderMonth();renderStats();}
+
+  var dow=document.getElementById("dow");
+  DOW.forEach(function(d){dow.appendChild(el("span",null,d));});
+  var lg=document.getElementById("legend");
+  HABITS.forEach(function(h){var s=el("span");var i=el("i");i.style.setProperty("--c",h.color);s.appendChild(i);s.appendChild(document.createTextNode(h.name));lg.appendChild(s);});
+  document.getElementById("prev").onclick=function(){view=new Date(view.getFullYear(),view.getMonth()-1,1);render();};
+  document.getElementById("next").onclick=function(){view=new Date(view.getFullYear(),view.getMonth()+1,1);render();};
+  document.getElementById("reset").onclick=function(){
+    if(confirm("Clear every check-in? This can’t be undone.")){data={};save();render();}
+  };
+  render();
+})();
+</script>
+</body>
+</html>
